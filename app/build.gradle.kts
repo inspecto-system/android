@@ -302,10 +302,14 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.androidx.work.testing)
 
-    // Instrumented tests on a device or emulator: Android Keystore is not available on the JVM.
+    // Instrumented checks exercise Android Keystore and the app against a local compose stack.
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    // Compose still pulls Espresso 3.5, which tries to call InputManager.getInstance on API 37.
+    androidTestImplementation(libs.androidx.test.espresso)
 }
 
 // Room schemas are kept in git: migrations of the local queue are checked against them (T-308).

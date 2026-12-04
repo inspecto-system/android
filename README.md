@@ -34,6 +34,21 @@ Kotlin 2.4, Jetpack Compose (Material 3), Navigation Compose, Hilt, Retrofit + O
 
 CI: `.github/workflows/ci.yml` → общий workflow `platform/.github/workflows/android.yml`, плюс Gitleaks, Dependency Review и CodeQL. Отчёты: `app/build/reports/`.
 
+### Сквозная проверка осмотра на эмуляторе (T-701)
+
+Подними стенд `platform/deploy/compose.dev.yaml` с профилем `apps`. Запусти эмулятор API 37 и выйди из Inspecto, если на нём открыта другая сессия. Тест регистрирует отдельный аккаунт, создаёт объект и два осмотра, отправляет фото, скачивает PDF и проверяет, что дефект отображается как устранённый. Фото создаётся тестом, а приложение получает его через обычный результат камеры. Открытие внешней PDF-программы заменено проверкой скачанного файла.
+
+```bash
+./gradlew assembleDebug assembleDebugAndroidTest
+adb -e install -r app/build/outputs/apk/debug/app-debug.apk
+adb -e install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -e shell am instrument -w \
+  -e class dev.inspecto.android.feature.inspection.LiveInspectionTest \
+  -e inspectoLive true dev.inspecto.android.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Ожидаемый результат — `OK (1 test)`. Параметр `inspectoLive` включает обращение к реальным сервисам. После прогона тест удаляет созданный аккаунт.
+
 ## Структура
 
 ```text
