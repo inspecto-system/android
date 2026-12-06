@@ -40,16 +40,33 @@ data class PhotoTarget(
     val observationKey: UUID? = null,
 )
 
+internal const val MAX_OBSERVATION_PHOTOS = 5
+
 /** A compressed shot of a new defect, kept until the defect is saved or cancelled (T-603). */
 data class PreparedPhoto(
     val id: String,
     val file: File,
 ) {
-    /** Deletes the photo when it will not be used (the new defect was cancelled or got another photo). */
+    /** Deletes a photo removed from the unsaved defect. */
     fun discard() {
         file.delete()
     }
 }
+
+internal fun PreparedPhoto.queueEntry(
+    target: PhotoTarget,
+    photoId: UUID?,
+): PendingPhoto =
+    PendingPhoto(
+        id = id,
+        propertyId = target.propertyId.toString(),
+        inspectionId = target.inspectionId.toString(),
+        observationId = target.observationId?.toString(),
+        observationKey = target.observationKey?.toString(),
+        filePath = file.path,
+        photoId = photoId?.toString(),
+        createdAt = System.currentTimeMillis(),
+    )
 
 /** Photos of observations: the local upload queue, limits and thumbnails from media-service. */
 @Singleton
@@ -83,6 +100,9 @@ class PhotoRepository
             withContext(Dispatchers.IO) {
                 try {
                     compressor.compress(shot, file)
+                } catch (error: IOException) {
+                    file.delete()
+                    throw error
                 } finally {
                     shot.delete()
                 }
@@ -113,18 +133,7 @@ class PhotoRepository
             target: PhotoTarget,
             photoId: UUID?,
         ) {
-            dao.insert(
-                PendingPhoto(
-                    id = photo.id,
-                    propertyId = target.propertyId.toString(),
-                    inspectionId = target.inspectionId.toString(),
-                    observationId = target.observationId?.toString(),
-                    observationKey = target.observationKey?.toString(),
-                    filePath = photo.file.path,
-                    photoId = photoId?.toString(),
-                    createdAt = System.currentTimeMillis(),
-                ),
-            )
+            dao.insert(photo.queueEntry(target, photoId))
             SyncWorker.schedule(WorkManager.getInstance(context))
         }
 

@@ -145,13 +145,16 @@ private class InspectionUi(
         input(R.string.defect_title_field, DEFECT)
         tap(R.string.defect_photo_take)
         screen.waitUntilAtLeastOneExists(hasText(text(R.string.defect_photo_attached)), TIMEOUT)
+        tap(R.string.defect_photo_retake)
+        val twoShots = context.getString(R.string.defect_photo_count, 2, 5)
+        screen.waitUntilAtLeastOneExists(hasText(twoShots), TIMEOUT)
         tap(R.string.defect_category, scroll = true)
         val crack = hasText("Трещина") or hasText("Crack")
         screen.waitUntilAtLeastOneExists(crack, TIMEOUT)
         screen.onNode(crack).performClick()
         tap(R.string.save)
         screen.waitUntilAtLeastOneExists(hasText(DEFECT), TIMEOUT)
-        val photoCount = context.getString(R.string.photo_button, 1).removeSuffix(")")
+        val photoCount = context.getString(R.string.photo_button_of, 2, 5)
         screen.waitUntilAtLeastOneExists(hasText(photoCount, substring = true), TIMEOUT)
     }
 

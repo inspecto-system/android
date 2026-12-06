@@ -151,6 +151,12 @@ class CameraViewModel
 
         /** A shot saved by the camera into a temporary file. */
         fun onShot(file: File) {
+            val current = state.value
+            val limit = minOf(current.max ?: MAX_OBSERVATION_PHOTOS, MAX_OBSERVATION_PHOTOS)
+            if (current.saving || current.count >= limit) {
+                file.delete()
+                return
+            }
             viewModelScope.launch {
                 mutableState.update { it.copy(saving = true, errorRes = null) }
                 try {
