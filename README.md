@@ -14,12 +14,28 @@ Kotlin 2.4, Jetpack Compose (Material 3), Navigation Compose, Hilt, Retrofit + O
 
 ```bash
 ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
-./gradlew installDebug    # установка на запущенный эмулятор или телефон
+./gradlew installDebug    # установка на запущенный эмулятор
 ```
 
-Адрес API: debug-сборка — `http://10.0.2.2:8081/api/v1/` (core-service на компьютере разработчика, как его видит эмулятор; HTTP разрешён только для этого адреса и только в debug), release — HTTPS. Другой адрес: `./gradlew assembleDebug -Pinspecto.apiBaseUrl=http://…/api/v1/`.
+По умолчанию debug-сборка обращается к core-service по `http://10.0.2.2:8081/api/v1/` с эмулятора. Release-сборка рассчитана на HTTPS. Адреса сервисов задаются параметрами `inspecto.apiBaseUrl`, `inspecto.mediaBaseUrl` и `inspecto.reportBaseUrl`.
 
 Для работы с сервером нужен запущенный core-service (см. README в `core-service`). На Android 17+ приложение при первом запуске запрашивает разрешение на доступ к локальной сети (`ACCESS_LOCAL_NETWORK`): сервер работает на компьютере владельца в локальной сети.
+
+### Установка на телефон по USB
+
+Поднимите стек [`platform/deploy`](https://github.com/inspecto-system/platform/tree/main/deploy) с профилем `apps`. Совместимый телефон работает на Android 8.0 или новее. Включите отладку по USB, подключите телефон кабелем передачи данных, разблокируйте экран и подтвердите подключение.
+
+Из папки `android` на Windows соберите APK, установите его и настройте соединение с сервисами на ПК. Команды `adb` берутся из каталога `platform-tools` в Android SDK.
+
+```powershell
+.\gradlew.bat assembleDebug '-Pinspecto.usb=true'
+adb -d install -r app/build/outputs/apk/debug/app-debug.apk
+adb -d reverse tcp:8081 tcp:8081
+adb -d reverse tcp:8082 tcp:8082
+adb -d reverse tcp:8083 tcp:8083
+```
+
+У USB-сборки пакет `dev.inspecto.android.usb` и отдельные данные приложения на телефоне. core, media и report доступны ей через `127.0.0.1` с переадресацией по USB. Для работы должны оставаться включены ПК и локальный стек. После переподключения кабеля выполните три команды `adb reverse` снова.
 
 ## Проверки качества
 
