@@ -4,6 +4,7 @@ import dev.inspecto.android.core.db.CachedJson
 import dev.inspecto.android.core.db.CachedJsonDao
 import dev.inspecto.android.core.db.PendingAction
 import dev.inspecto.android.core.db.PendingActionDao
+import dev.inspecto.android.core.db.PendingPhoto
 import dev.inspecto.android.core.network.NetworkModule
 import dev.inspecto.android.feature.drafts.DraftNotices
 import dev.inspecto.android.feature.drafts.DraftRepository
@@ -16,10 +17,15 @@ import kotlinx.coroutines.flow.map
 /** In-memory queue of changes with the semantics of the Room queries. */
 class FakePendingActionDao : PendingActionDao {
     val rows = MutableStateFlow<List<PendingAction>>(emptyList())
+    val photoRows = mutableListOf<PendingPhoto>()
     private var nextSeq = 1L
 
-    override suspend fun insert(action: PendingAction) {
+    override suspend fun insert(
+        action: PendingAction,
+        photos: List<PendingPhoto>,
+    ) {
         rows.value += action.copy(seq = nextSeq++)
+        photoRows += photos
     }
 
     override suspend fun deleteTarget(
