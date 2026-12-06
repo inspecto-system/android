@@ -114,9 +114,12 @@
     <string name="defect_title_field">What was found</string>
     <string name="defect_category">Category</string>
     <string name="defect_photo_take">Take a photo of the defect</string>
-    <string name="defect_photo_retake">Another photo</string>
+    <string name="defect_photo_retake">Add another photo</string>
     <string name="defect_photo_working">Uploading and suggesting…</string>
     <string name="defect_photo_attached">The photo will be attached to the defect</string>
+    <string name="defect_photo_count">Photos: %1$d of %2$d</string>
+    <string name="defect_photo_remove">Remove photo %1$d</string>
+    <string name="defect_photo_failed">Could not prepare the photo. Take another picture.</string>
     <string name="defect_suggestions_hint">Looks like:</string>
     <string name="defect_suggestion_item">%1$s — %2$d%%</string>
     <string name="defect_suggestions_none">No suggestion — choose the category yourself</string>
@@ -151,7 +154,6 @@
     <string name="photo_permission">Allow camera access to photograph defects.</string>
     <string name="photo_count">Photos: %1$d</string>
     <string name="photo_count_of">Photos: %1$d of %2$d</string>
-    <string name="photo_button">Take photo (%1$d)</string>
     <string name="photo_button_of">Take photo (%1$d of %2$d)</string>
     <string name="photo_limit_reached">Photo limit reached for this defect</string>
     <string name="photo_capture_failed">Could not take the shot. Try again.</string>

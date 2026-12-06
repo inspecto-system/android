@@ -160,7 +160,10 @@ fun InspectionScreen(
     }
     val photoState by defectPhoto.state.collectAsStateWithLifecycle()
     val propertyId = inspection?.propertyId
-    val takeShot = rememberShotLauncher { shot -> propertyId?.let { defectPhoto.taken(shot, it) } }
+    val takeShot =
+        rememberShotLauncher { shot ->
+            if (state.defectDraft != null && propertyId != null) defectPhoto.taken(shot, propertyId) else shot.delete()
+        }
     state.defectDraft?.let { draft ->
         DefectDialog(
             draft = draft,
@@ -168,13 +171,13 @@ fun InspectionScreen(
             saving = state.busy || photoState.working,
             photo = photoState,
             onTakePhoto = takeShot,
+            onRemovePhoto = defectPhoto::remove,
             onDismiss = {
                 defectPhoto.cancel()
                 viewModel.showDefectDialog(null)
             },
             onSave = { form ->
-                viewModel.saveDefect(form.copy(photo = photoState.photo))
-                defectPhoto.saved()
+                viewModel.saveDefect(form.copy(photos = photoState.photos), defectPhoto::saved)
             },
         )
     }

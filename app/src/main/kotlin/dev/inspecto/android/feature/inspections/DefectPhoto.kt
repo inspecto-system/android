@@ -8,6 +8,7 @@ import dev.inspecto.android.api.models.SuggestionItem
 import dev.inspecto.android.api.models.SuggestionRequest
 import dev.inspecto.android.core.error.AppError
 import dev.inspecto.android.core.error.apiCall
+import dev.inspecto.android.feature.photos.MAX_OBSERVATION_PHOTOS
 import dev.inspecto.android.feature.photos.PhotoRepository
 import dev.inspecto.android.feature.photos.PreparedPhoto
 import kotlinx.coroutines.CancellationException
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -57,9 +59,12 @@ data class DefectPhoto(
 )
 
 data class DefectPhotoState(
-    val photo: DefectPhoto? = null,
+    val photos: List<DefectPhoto> = emptyList(),
     val working: Boolean = false,
-)
+    val failed: Boolean = false,
+) {
+    val photo: DefectPhoto? get() = photos.firstOrNull()
+}
 
 /**
  * Photo step of a new defect (T-603): the shot is compressed, uploaded at once when there is a
@@ -77,25 +82,30 @@ class DefectPhotoViewModel
         val state: StateFlow<DefectPhotoState> = mutableState.asStateFlow()
         private var taking: Job? = null
 
-        /** A new shot replaces the previous one (also one still being processed). */
+        /** Adds a shot, asking for category suggestions on the first photo. */
         fun taken(
             shot: File,
             propertyId: UUID,
         ) {
-            stopTaking()
-            state.value.photo
-                ?.photo
-                ?.discard()
-            mutableState.update { DefectPhotoState(working = true) }
+            val current = state.value
+            if (current.working || current.photos.size >= MAX_OBSERVATION_PHOTOS) {
+                shot.delete()
+                return
+            }
+            mutableState.update { it.copy(working = true, failed = false) }
             taking =
                 viewModelScope.launch {
-                    val prepared = photos.prepare(shot)
+                    val prepared = prepare(shot) ?: return@launch
                     try {
-                        val photoId = photos.uploadNow(prepared, propertyId)
+                        val photoId = if (current.photos.isEmpty()) photos.uploadNow(prepared, propertyId) else null
                         val answer = photoId?.let { suggestions.suggest(it) }
-                        mutableState.update { DefectPhotoState(DefectPhoto(prepared, photoId, answer)) }
+                        mutableState.update {
+                            it.copy(
+                                photos = it.photos + DefectPhoto(prepared, photoId, answer),
+                                working = false,
+                            )
+                        }
                     } catch (e: CancellationException) {
-                        // The dialog was closed or another shot taken meanwhile: this photo is not used.
                         prepared.discard()
                         throw e
                     }
@@ -105,14 +115,35 @@ class DefectPhotoViewModel
         /** The dialog was closed: a photo that was not saved with a defect is deleted. */
         fun cancel() {
             stopTaking()
-            state.value.photo
-                ?.photo
-                ?.discard()
+            state.value.photos.forEach { it.photo.discard() }
             mutableState.update { DefectPhotoState() }
         }
 
-        /** The defect was saved and took the photo into the queue. */
+        /** Removes a shot from the unsaved defect. */
+        fun remove(id: String) {
+            state.value.photos
+                .firstOrNull { it.photo.id == id }
+                ?.photo
+                ?.discard()
+            mutableState.update { state -> state.copy(photos = state.photos.filterNot { it.photo.id == id }) }
+        }
+
+        /** The defect took its photos into the queue. */
         fun saved() = mutableState.update { DefectPhotoState() }
+
+        private suspend fun prepare(shot: File): PreparedPhoto? =
+            try {
+                photos.prepare(shot)
+            } catch (_: IOException) {
+                photoFailed()
+            } catch (_: IllegalArgumentException) {
+                photoFailed()
+            }
+
+        private fun photoFailed(): Nothing? {
+            mutableState.update { it.copy(working = false, failed = true) }
+            return null
+        }
 
         private fun stopTaking() {
             taking?.cancel()

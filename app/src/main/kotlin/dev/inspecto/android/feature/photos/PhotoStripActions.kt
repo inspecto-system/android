@@ -83,11 +83,11 @@ fun PhotoStrip(
         }
         pending.filter { it.errorCode != null }.forEach { photo -> FailedPhoto(photo, actions) }
         if (editable) {
-            val full = max != null && count >= max
+            val limit = minOf(max ?: MAX_OBSERVATION_PHOTOS, MAX_OBSERVATION_PHOTOS)
+            val full = count >= limit
             TextButton(onClick = actions.onCamera, enabled = !full) {
                 Text(
-                    max?.let { stringResource(R.string.photo_button_of, count, it) }
-                        ?: stringResource(R.string.photo_button, count),
+                    stringResource(R.string.photo_button_of, count, limit),
                 )
             }
         }

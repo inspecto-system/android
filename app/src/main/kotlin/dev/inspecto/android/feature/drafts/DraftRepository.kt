@@ -7,6 +7,7 @@ import dev.inspecto.android.core.db.CachedJson
 import dev.inspecto.android.core.db.CachedJsonDao
 import dev.inspecto.android.core.db.PendingAction
 import dev.inspecto.android.core.db.PendingActionDao
+import dev.inspecto.android.core.db.PendingPhoto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -52,9 +53,29 @@ class DraftRepository
         suspend fun createDefect(
             inspectionId: UUID,
             request: CreateDefectRequest,
+            photos: List<PendingPhoto> = emptyList(),
         ): String {
             val key = UUID.randomUUID().toString()
-            queue(inspectionId, ActionType.CREATE_DEFECT, key, json.encodeToString(CreateDefect(key, request)))
+            val now = System.currentTimeMillis()
+            val action =
+                PendingAction(
+                    inspectionId = inspectionId.toString(),
+                    type = ActionType.CREATE_DEFECT.name,
+                    targetId = key,
+                    payload = json.encodeToString(CreateDefect(key, request)),
+                    createdAt = now,
+                )
+            val observationKey = DraftApplier.localId(key).toString()
+            actions.insert(
+                action,
+                photos.mapIndexed {
+                    index,
+                    photo,
+                    ->
+                    photo.copy(observationKey = observationKey, createdAt = now + index)
+                },
+            )
+            scheduler.schedule()
             return key
         }
 

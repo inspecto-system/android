@@ -49,6 +49,7 @@ fun DefectDialog(
     saving: Boolean,
     photo: DefectPhotoState,
     onTakePhoto: () -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (DefectForm) -> Unit,
 ) {
@@ -58,12 +59,12 @@ fun DefectDialog(
     var title by remember { mutableStateOf(draft.title) }
     var description by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.defect_new_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormField(title, { title = it }, R.string.defect_title_field)
-                DefectPhotoStep(photo, categoryId, onTakePhoto) { categoryId = it }
+                DefectPhotoStep(photo, categoryId, onTakePhoto, onRemovePhoto) { categoryId = it }
                 CategoryField(categoriesFor(categories, group), categoryId) { categoryId = it }
                 Text(stringResource(R.string.defect_severity), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,11 +92,16 @@ fun DefectDialog(
         confirmButton = {
             val selected = categoryId
             TextButton(
-                enabled = !saving && title.isNotBlank() && selected != null,
+                enabled = !saving && !photo.working && title.isNotBlank() && selected != null,
                 onClick = { selected?.let { onSave(DefectForm(it, group, severity, title, description)) } },
             ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !saving,
+            ) { Text(stringResource(R.string.cancel)) }
+        },
     )
 }
 
