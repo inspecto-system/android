@@ -115,7 +115,10 @@ private class InspectionUi(
         input(R.string.auth_password, account.password)
         tap(R.string.auth_sign_up, scroll = true)
         account.registrationSubmitted = true
-        screen.waitUntilAtLeastOneExists(hasText(properties), TIMEOUT)
+        // The auth graph can disappear before the signed-in graph is attached.
+        screen.waitUntil(TIMEOUT) {
+            screen.onAllNodes(hasText(properties)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     fun createProperty() {

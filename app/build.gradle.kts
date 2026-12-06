@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -25,6 +26,23 @@ fun mediaBaseUrl(default: String): String = providers.gradleProperty("inspecto.m
 /** Base URL of report-service: its own port in debug (10.0.2.2:8083), the same nginx host in release. */
 fun reportBaseUrl(default: String): String = providers.gradleProperty("inspecto.reportBaseUrl").getOrElse(default)
 
+val lanApi = providers.gradleProperty("inspecto.lanApi").orNull
+val lanResources = providers.gradleProperty("inspecto.lanResources").orNull
+require((lanApi == null) == (lanResources == null)) {
+    "Set inspecto.lanApi and inspecto.lanResources together."
+}
+if (lanApi != null) {
+    val url = URI(lanApi)
+    require(
+        url.scheme == "https" &&
+            url.host != null &&
+            url.path == "/api/v1/" &&
+            url.userInfo == null &&
+            url.query == null &&
+            url.fragment == null,
+    ) { "inspecto.lanApi must be an HTTPS URL ending in /api/v1/." }
+}
+
 android {
     namespace = "dev.inspecto.android"
     compileSdk = 37
@@ -49,7 +67,19 @@ android {
             buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("https://10.0.2.2/api/v1/")}\"")
             buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("https://10.0.2.2/api/v1/")}\"")
         }
+        if (lanApi != null) {
+            create("lan") {
+                initWith(getByName("debug"))
+                applicationIdSuffix = ".lan"
+                matchingFallbacks.add("debug")
+                buildConfigField("String", "API_BASE_URL", "\"$lanApi\"")
+                buildConfigField("String", "MEDIA_BASE_URL", "\"$lanApi\"")
+                buildConfigField("String", "REPORT_BASE_URL", "\"$lanApi\"")
+            }
+        }
     }
+
+    if (lanApi != null) testBuildType = "lan"
 
     buildFeatures {
         compose = true
@@ -62,6 +92,14 @@ android {
     }
 
     sourceSets {
+        if (lanResources != null) {
+            val resources = file(lanResources)
+            require(
+                resources.resolve("xml/network_security_config.xml").isFile &&
+                    resources.resolve("raw/inspecto_lan_certificate.pem").isFile,
+            ) { "Generate the local HTTPS resources before building the LAN APK." }
+            getByName("lan").res.directories.add(resources.path)
+        }
         // Exported Room schemas for migration tests (Robolectric reads the assets of the debug build); they
         // describe tables only, and release builds do not contain them.
         getByName("debug").assets.directories.add(file("schemas").path)
