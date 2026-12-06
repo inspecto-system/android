@@ -206,4 +206,10 @@
     <string name="compare_state_not_checked">Not checked</string>
     <string name="compare_reopened">reappeared</string>
     <string name="report_no_viewer">No app can show PDF files. Install one and try again.</string>
+    <string name="photo_training_title">Photo for training</string>
+    <string name="photo_training_explain">Allow local model training with this photo and the “%1$s” category?</string>
+    <string name="photo_training_allowed">This photo can be used for local model training in the “%1$s” category.</string>
+    <string name="photo_training_confirm">Allow</string>
+    <string name="photo_training_revoke">Revoke</string>
+    <string name="photo_training_close">Close</string>
 </resources>

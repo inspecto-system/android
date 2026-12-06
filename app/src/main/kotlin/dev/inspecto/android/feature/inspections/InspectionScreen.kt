@@ -79,6 +79,7 @@ fun InspectionScreen(
     val queue by photos.state.collectAsStateWithLifecycle()
     // A photo leaves the queue once attached: reload so that it appears among the observation's photos.
     LaunchedEffect(queue.attachedCount) { if (queue.attachedCount > 0) viewModel.reload() }
+    var trainingPhoto by remember { mutableStateOf<TrainingPhoto?>(null) }
     val photoSlot: @Composable (ObservationWithDefect) -> Unit = { observation ->
         PhotoStrip(
             attached = observation.photos.map { it.photoId },
@@ -101,6 +102,11 @@ fun InspectionScreen(
                     preview = photos::preview,
                     onRetry = photos::retry,
                     onRemove = photos::remove,
+                    onAttachedPhoto = { id ->
+                        observation.photos.firstOrNull { it.photoId == id }?.let {
+                            trainingPhoto = TrainingPhoto(observation.id, observation.defect.categoryId, it)
+                        }
+                    },
                 ),
         )
     }
@@ -138,6 +144,18 @@ fun InspectionScreen(
                         TextButton(onClick = viewModel::reload) { Text(stringResource(R.string.retry)) }
                     }
             }
+        }
+    }
+    trainingPhoto?.let { selected ->
+        val category = state.categories.firstOrNull { it.id == selected.categoryId }
+        if (category != null) {
+            TrainingPhotoDialog(
+                selected = selected,
+                category = category.name,
+                thumbnail = photos::thumbnail,
+                onSaved = { viewModel.reload() },
+                onClose = { trainingPhoto = null },
+            )
         }
     }
     val photoState by defectPhoto.state.collectAsStateWithLifecycle()
