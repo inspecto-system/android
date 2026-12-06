@@ -12,18 +12,17 @@ plugins {
     alias(libs.plugins.openapi.generator)
 }
 
-/**
- * Base URL of the public API. Debug builds default to core-service on the developer's computer as
- * seen from the Android emulator (10.0.2.2:8081, plain HTTP allowed only there, see
- * src/debug/res/xml/network_security_config.xml); release builds default to nginx over HTTPS.
- */
+/** Base URL of the public API: the local core-service in debug and nginx over HTTPS in release. */
 fun apiBaseUrl(default: String): String = providers.gradleProperty("inspecto.apiBaseUrl").getOrElse(default)
 
-/** Base URL of media-service: its own port in debug (10.0.2.2:8082), the same nginx host in release. */
+/** Base URL of media-service: its own port in debug, the same nginx host in release. */
 fun mediaBaseUrl(default: String): String = providers.gradleProperty("inspecto.mediaBaseUrl").getOrElse(default)
 
-/** Base URL of report-service: its own port in debug (10.0.2.2:8083), the same nginx host in release. */
+/** Base URL of report-service: its own port in debug, the same nginx host in release. */
 fun reportBaseUrl(default: String): String = providers.gradleProperty("inspecto.reportBaseUrl").getOrElse(default)
+
+val usbDebug = providers.gradleProperty("inspecto.usb").map(String::toBooleanStrict).getOrElse(false)
+val debugHost = if (usbDebug) "127.0.0.1" else "10.0.2.2"
 
 android {
     namespace = "dev.inspecto.android"
@@ -40,9 +39,10 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("http://10.0.2.2:8081/api/v1/")}\"")
-            buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("http://10.0.2.2:8082/api/v1/")}\"")
-            buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("http://10.0.2.2:8083/api/v1/")}\"")
+            if (usbDebug) applicationIdSuffix = ".usb"
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("http://$debugHost:8081/api/v1/")}\"")
+            buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("http://$debugHost:8082/api/v1/")}\"")
+            buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("http://$debugHost:8083/api/v1/")}\"")
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("https://10.0.2.2/api/v1/")}\"")
