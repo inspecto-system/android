@@ -117,7 +117,10 @@ class InspectionScreensTest {
         compose.onNodeWithText("Дефект").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Новый дефект").assertIsDisplayed()
+        compose.onNodeWithText("Сохранить").assertIsNotEnabled()
+        compose.onNodeWithText("Категория").performClick()
         compose.onNodeWithText("Трещины").assertIsDisplayed()
+        compose.onNodeWithText("Трещины").performClick()
         compose.onNodeWithText("Отмена").performClick()
         compose.onNodeWithText("Описать дефект").assertIsDisplayed()
     }
