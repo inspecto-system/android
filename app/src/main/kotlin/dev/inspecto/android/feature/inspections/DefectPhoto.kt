@@ -1,5 +1,7 @@
 package dev.inspecto.android.feature.inspections
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +13,7 @@ import dev.inspecto.android.core.error.apiCall
 import dev.inspecto.android.feature.photos.MAX_OBSERVATION_PHOTOS
 import dev.inspecto.android.feature.photos.PhotoRepository
 import dev.inspecto.android.feature.photos.PreparedPhoto
+import dev.inspecto.android.feature.photos.prepareGalleryPhoto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,15 +90,27 @@ class DefectPhotoViewModel
             shot: File,
             propertyId: UUID,
         ) {
+            if (!add(propertyId) { photos.prepare(shot) }) shot.delete()
+        }
+
+        fun picked(
+            context: Context,
+            uri: Uri,
+            propertyId: UUID,
+        ) {
+            add(propertyId) { prepareGalleryPhoto(context, uri, photos::prepare) }
+        }
+
+        private fun add(
+            propertyId: UUID,
+            preparePhoto: suspend () -> PreparedPhoto,
+        ): Boolean {
             val current = state.value
-            if (current.working || current.photos.size >= MAX_OBSERVATION_PHOTOS) {
-                shot.delete()
-                return
-            }
+            if (current.working || current.photos.size >= MAX_OBSERVATION_PHOTOS) return false
             mutableState.update { it.copy(working = true, failed = false) }
             taking =
                 viewModelScope.launch {
-                    val prepared = prepare(shot) ?: return@launch
+                    val prepared = prepare(preparePhoto) ?: return@launch
                     try {
                         val photoId = if (current.photos.isEmpty()) photos.uploadNow(prepared, propertyId) else null
                         val answer = photoId?.let { suggestions.suggest(it) }
@@ -110,6 +125,7 @@ class DefectPhotoViewModel
                         throw e
                     }
                 }
+            return true
         }
 
         /** The dialog was closed: a photo that was not saved with a defect is deleted. */
@@ -131,12 +147,14 @@ class DefectPhotoViewModel
         /** The defect took its photos into the queue. */
         fun saved() = mutableState.update { DefectPhotoState() }
 
-        private suspend fun prepare(shot: File): PreparedPhoto? =
+        private suspend fun prepare(preparePhoto: suspend () -> PreparedPhoto): PreparedPhoto? =
             try {
-                photos.prepare(shot)
+                preparePhoto()
             } catch (_: IOException) {
                 photoFailed()
             } catch (_: IllegalArgumentException) {
+                photoFailed()
+            } catch (_: SecurityException) {
                 photoFailed()
             }
 

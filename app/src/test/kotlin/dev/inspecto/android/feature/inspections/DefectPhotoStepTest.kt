@@ -1,6 +1,7 @@
 package dev.inspecto.android.feature.inspections
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +31,7 @@ class DefectPhotoStepTest {
 
     private fun show(
         state: DefectPhotoState,
+        onPickPhoto: () -> Unit = {},
         onChoose: (UUID) -> Unit = {},
     ) = compose.setContent {
         InspectoTheme {
@@ -37,6 +39,7 @@ class DefectPhotoStepTest {
                 state,
                 crack.categoryId,
                 onTakePhoto = {},
+                onPickPhoto = onPickPhoto,
                 onRemovePhoto = {},
                 onChoose = onChoose,
             )
@@ -81,5 +84,20 @@ class DefectPhotoStepTest {
         show(DefectPhotoState())
 
         compose.onNodeWithText("Сфотографировать дефект").assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldOfferToChooseFromGallery() {
+        var choices = 0
+        show(DefectPhotoState(), onPickPhoto = { choices++ })
+        compose.onNodeWithText("Выбрать из галереи").performClick()
+        assertEquals(1, choices)
+    }
+
+    @Test
+    fun shouldDisableGalleryAtThePhotoLimit() {
+        val photos = List(5) { number -> DefectPhoto(photo.copy(id = "p-$number")) }
+        show(DefectPhotoState(photos))
+        compose.onNodeWithText("Выбрать из галереи").assertIsNotEnabled()
     }
 }
