@@ -121,12 +121,13 @@
     <string name="defect_title_field">Что обнаружено</string>
     <string name="defect_category">Категория</string>
     <string name="defect_photo_take">Сфотографировать дефект</string>
+    <string name="defect_photo_pick">Выбрать из галереи</string>
     <string name="defect_photo_retake">Добавить ещё фото</string>
     <string name="defect_photo_working">Загрузка и подсказка…</string>
     <string name="defect_photo_attached">Фото прикрепится к дефекту</string>
     <string name="defect_photo_count">Фото: %1$d из %2$d</string>
     <string name="defect_photo_remove">Удалить фото %1$d</string>
-    <string name="defect_photo_failed">Не удалось подготовить фото. Сделайте ещё снимок.</string>
+    <string name="defect_photo_failed">Не удалось подготовить фото. Выберите другое или сделайте снимок.</string>
     <string name="defect_suggestions_hint">Похоже на:</string>
     <string name="defect_suggestion_item">%1$s — %2$d %%</string>
     <string name="defect_suggestions_none">Подсказки нет — выберите категорию сами</string>

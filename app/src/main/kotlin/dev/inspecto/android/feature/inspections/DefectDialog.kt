@@ -49,6 +49,7 @@ fun DefectDialog(
     saving: Boolean,
     photo: DefectPhotoState,
     onTakePhoto: () -> Unit,
+    onPickPhoto: () -> Unit,
     onRemovePhoto: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (DefectForm) -> Unit,
@@ -64,7 +65,7 @@ fun DefectDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormField(title, { title = it }, R.string.defect_title_field)
-                DefectPhotoStep(photo, categoryId, onTakePhoto, onRemovePhoto) { categoryId = it }
+                DefectPhotoStep(photo, categoryId, onTakePhoto, onPickPhoto, onRemovePhoto) { categoryId = it }
                 CategoryField(categoriesFor(categories, group), categoryId) { categoryId = it }
                 Text(stringResource(R.string.defect_severity), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

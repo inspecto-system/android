@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,15 @@ fun rememberShotLauncher(onShot: (File) -> Unit): () -> Unit {
     return { if (hasCameraPermission(context)) open() else permission.launch(Manifest.permission.CAMERA) }
 }
 
+@Composable
+fun rememberGalleryLauncher(onPhoto: (Uri) -> Unit): () -> Unit {
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            uri?.let(onPhoto)
+        }
+    return { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+}
+
 /** Photo button and the categories suggested for the photo; a tap chooses a category. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,6 +86,7 @@ fun DefectPhotoStep(
     state: DefectPhotoState,
     categoryId: UUID?,
     onTakePhoto: () -> Unit,
+    onPickPhoto: () -> Unit,
     onRemovePhoto: (String) -> Unit,
     onChoose: (UUID) -> Unit,
 ) {
@@ -86,8 +97,12 @@ fun DefectPhotoStep(
                 state.photos.isNotEmpty() -> R.string.defect_photo_retake
                 else -> R.string.defect_photo_take
             }
-        OutlinedButton(onClick = onTakePhoto, enabled = !state.working && state.photos.size < MAX_OBSERVATION_PHOTOS) {
+        val canAddPhoto = !state.working && state.photos.size < MAX_OBSERVATION_PHOTOS
+        OutlinedButton(onClick = onTakePhoto, enabled = canAddPhoto) {
             Text(stringResource(label))
+        }
+        OutlinedButton(onClick = onPickPhoto, enabled = canAddPhoto) {
+            Text(stringResource(R.string.defect_photo_pick))
         }
         if (state.failed) Hint(R.string.defect_photo_failed)
         if (state.photos.isNotEmpty()) {

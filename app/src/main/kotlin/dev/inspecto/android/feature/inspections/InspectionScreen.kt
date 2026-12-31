@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,6 +52,7 @@ import dev.inspecto.android.ui.components.ErrorText
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 /** Quick marks of a checklist item, in the order of the buttons. */
 private val quickMarks =
@@ -140,11 +142,25 @@ fun InspectionScreen(
             }
         }
     }
+    NewDefectDialog(state, inspection?.propertyId, viewModel, defectPhoto)
+}
+
+@Composable
+private fun NewDefectDialog(
+    state: InspectionState,
+    propertyId: UUID?,
+    viewModel: InspectionViewModel,
+    defectPhoto: DefectPhotoViewModel,
+) {
     val photoState by defectPhoto.state.collectAsStateWithLifecycle()
-    val propertyId = inspection?.propertyId
+    val context = LocalContext.current.applicationContext
     val takeShot =
         rememberShotLauncher { shot ->
             if (state.defectDraft != null && propertyId != null) defectPhoto.taken(shot, propertyId) else shot.delete()
+        }
+    val pickPhoto =
+        rememberGalleryLauncher { uri ->
+            if (state.defectDraft != null && propertyId != null) defectPhoto.picked(context, uri, propertyId)
         }
     state.defectDraft?.let { draft ->
         DefectDialog(
@@ -153,6 +169,7 @@ fun InspectionScreen(
             saving = state.busy || photoState.working,
             photo = photoState,
             onTakePhoto = takeShot,
+            onPickPhoto = pickPhoto,
             onRemovePhoto = defectPhoto::remove,
             onDismiss = {
                 defectPhoto.cancel()
