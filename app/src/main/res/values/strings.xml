@@ -215,4 +215,10 @@
     <string name="compare_state_not_checked">Не проверены</string>
     <string name="compare_reopened">снова появился</string>
     <string name="report_no_viewer">Нет приложения для просмотра PDF. Установите его и повторите.</string>
+    <string name="photo_training_title">Фото для обучения</string>
+    <string name="photo_training_explain">Разрешить использовать этот снимок для локального обучения в категории «%1$s»?</string>
+    <string name="photo_training_allowed">Снимок разрешено использовать для локального обучения в категории «%1$s».</string>
+    <string name="photo_training_confirm">Разрешить</string>
+    <string name="photo_training_revoke">Отозвать</string>
+    <string name="photo_training_close">Закрыть</string>
 </resources>
