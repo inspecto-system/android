@@ -1,28 +1,41 @@
 package dev.inspecto.android.feature.inspections
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.inspecto.android.R
+import dev.inspecto.android.feature.photos.MAX_OBSERVATION_PHOTOS
 import dev.inspecto.android.feature.photos.hasCameraPermission
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -63,16 +76,26 @@ fun DefectPhotoStep(
     state: DefectPhotoState,
     categoryId: UUID?,
     onTakePhoto: () -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onChoose: (UUID) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val label =
             when {
                 state.working -> R.string.defect_photo_working
-                state.photo != null -> R.string.defect_photo_retake
+                state.photos.isNotEmpty() -> R.string.defect_photo_retake
                 else -> R.string.defect_photo_take
             }
-        OutlinedButton(onClick = onTakePhoto, enabled = !state.working) { Text(stringResource(label)) }
+        OutlinedButton(onClick = onTakePhoto, enabled = !state.working && state.photos.size < MAX_OBSERVATION_PHOTOS) {
+            Text(stringResource(label))
+        }
+        if (state.failed) Hint(R.string.defect_photo_failed)
+        if (state.photos.isNotEmpty()) {
+            Text(stringResource(R.string.defect_photo_count, state.photos.size, MAX_OBSERVATION_PHOTOS))
+        }
+        state.photos.forEachIndexed { index, photo ->
+            ShotPreview(photo, index + 1) { onRemovePhoto(photo.photo.id) }
+        }
         val photo = state.photo ?: return@Column
         val items = photo.suggestions?.items.orEmpty()
         when {
@@ -99,8 +122,33 @@ fun DefectPhotoStep(
 }
 
 @Composable
+private fun ShotPreview(
+    photo: DefectPhoto,
+    number: Int,
+    onRemove: () -> Unit,
+) {
+    val bitmap by produceState<Bitmap?>(null, photo.photo.id) {
+        value =
+            withContext(Dispatchers.IO) {
+                BitmapFactory.decodeFile(
+                    photo.photo.file.path,
+                    BitmapFactory.Options().apply {
+                        inSampleSize =
+                            THUMBNAIL_SAMPLE
+                    },
+                )
+            }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(48.dp)) }
+        TextButton(onClick = onRemove) { Text(stringResource(R.string.defect_photo_remove, number)) }
+    }
+}
+
+@Composable
 private fun Hint(text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.bodySmall)
 }
 
 private const val PERCENT = 100
+private const val THUMBNAIL_SAMPLE = 8

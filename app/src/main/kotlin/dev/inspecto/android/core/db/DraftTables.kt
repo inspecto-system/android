@@ -34,8 +34,12 @@ data class PendingAction(
 
 @Dao
 interface PendingActionDao {
+    /** A queued change and any photos become visible to the sync worker together. */
     @Insert
-    suspend fun insert(action: PendingAction)
+    suspend fun insert(
+        action: PendingAction,
+        photos: List<PendingPhoto> = emptyList(),
+    )
 
     @Query("DELETE FROM pending_action WHERE inspectionId = :inspectionId AND type = :type AND targetId = :targetId")
     suspend fun deleteTarget(

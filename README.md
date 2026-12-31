@@ -37,6 +37,19 @@ adb -d reverse tcp:8083 tcp:8083
 
 У USB-сборки пакет `dev.inspecto.android.usb` и отдельные данные приложения на телефоне. core, media и report доступны ей через `127.0.0.1` с переадресацией по USB. Для работы должны оставаться включены ПК и локальный стек. После переподключения кабеля выполните три команды `adb reverse` снова.
 
+### Установка на телефон по Wi-Fi
+
+Запустите [локальный HTTPS-вход](https://github.com/inspecto-system/platform/tree/main/deploy#android-по-wi-fi) и подготовьте каталог `android-res`. На Windows из папки `android` соберите APK с адресом ПК и открытым сертификатом этого входа. Пример:
+
+```powershell
+$lanIp = '192.168.1.65'
+$lanResources = (Resolve-Path "../platform/deploy/lan-local/$lanIp/android-res").Path
+.\gradlew.bat assembleLan "-Pinspecto.lanApi=https://${lanIp}:9443/api/v1/" "-Pinspecto.lanResources=$lanResources"
+adb -d install -r app/build/outputs/apk/lan/app-lan.apk
+```
+
+У сборки `lan` отдельный пакет `dev.inspecto.android.lan` и название **Inspecto Wi-Fi** на телефоне. После установки телефон обращается к ПК по Wi-Fi. Для работы оставьте ПК и стенд включёнными и держите оба устройства в одной локальной сети. При смене IP компьютера соберите APK для нового адреса. Команда установки через `adb` требует отладки по USB.
+
 ## Проверки качества
 
 ```bash
