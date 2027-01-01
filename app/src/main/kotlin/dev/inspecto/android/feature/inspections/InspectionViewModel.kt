@@ -18,8 +18,8 @@ import dev.inspecto.android.core.error.messageRes
 import dev.inspecto.android.feature.drafts.DraftApplier
 import dev.inspecto.android.feature.drafts.DraftRepository
 import dev.inspecto.android.feature.drafts.InspectionSnapshot
-import dev.inspecto.android.feature.photos.PhotoRepository
 import dev.inspecto.android.feature.photos.PhotoTarget
+import dev.inspecto.android.feature.photos.queueEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -60,8 +60,8 @@ data class DefectForm(
     val severity: CreateDefectRequest.Severity,
     val title: String,
     val description: String,
-    /** Photo taken in the dialog (T-603): it goes to the first observation, its suggestion with the defect. */
-    val photo: DefectPhoto? = null,
+    /** Photos taken in the dialog, attached to the first observation. */
+    val photos: List<DefectPhoto> = emptyList(),
 )
 
 data class InspectionState(
@@ -120,7 +120,6 @@ class InspectionViewModel
         private val repository: InspectionRepository,
         private val defects: DefectRepository,
         private val drafts: DraftRepository,
-        private val photos: PhotoRepository,
     ) : ViewModel() {
         private val inspectionId: UUID = UUID.fromString(checkNotNull(savedStateHandle.get<String>("inspectionId")))
         private val mutableState = MutableStateFlow(InspectionState())
@@ -188,29 +187,40 @@ class InspectionViewModel
         /** Opens the defect dialog for a draft, or closes it for null. */
         fun showDefectDialog(draft: DefectDraft?) = mutableState.update { it.copy(defectDraft = draft) }
 
-        fun saveDefect(form: DefectForm) {
+        fun saveDefect(
+            form: DefectForm,
+            onSaved: () -> Unit = {},
+        ) {
             val draft = state.value.defectDraft ?: return
             run {
-                val key =
-                    drafts.createDefect(
-                        inspectionId,
-                        CreateDefectRequest(
-                            roomId = draft.roomId,
-                            checklistItemId = draft.checklistItemId,
-                            categoryId = form.categoryId,
-                            elementGroup = form.elementGroup,
-                            title = form.title.trim(),
-                            severity = form.severity,
-                            description = form.description.trim().ifEmpty { null },
-                            suggestionId = form.photo?.suggestions?.suggestionId,
-                        ),
-                    )
-                val propertyId = state.value.inspection?.propertyId
-                if (form.photo != null && propertyId != null) {
-                    // The first observation has no server id yet: the photo waits for it (T-308).
-                    val target = PhotoTarget(propertyId, inspectionId, null, DraftApplier.localId(key))
-                    photos.enqueue(form.photo.photo, target, form.photo.photoId)
-                }
+                val target =
+                    state.value.inspection
+                        ?.propertyId
+                        ?.let { PhotoTarget(it, inspectionId, null) }
+                val queued =
+                    target
+                        ?.let { target ->
+                            form.photos.map { it.photo.queueEntry(target, it.photoId) }
+                        }.orEmpty()
+                drafts.createDefect(
+                    inspectionId,
+                    CreateDefectRequest(
+                        roomId = draft.roomId,
+                        checklistItemId = draft.checklistItemId,
+                        categoryId = form.categoryId,
+                        elementGroup = form.elementGroup,
+                        title = form.title.trim(),
+                        severity = form.severity,
+                        description = form.description.trim().ifEmpty { null },
+                        suggestionId =
+                            form.photos
+                                .firstOrNull()
+                                ?.suggestions
+                                ?.suggestionId,
+                    ),
+                    queued,
+                )
+                onSaved()
                 mutableState.update { it.copy(defectDraft = null) }
             }
         }

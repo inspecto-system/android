@@ -13,7 +13,6 @@ import dev.inspecto.android.feature.inspections.InspectionFixtures.inspectionId
 import dev.inspecto.android.feature.inspections.InspectionFixtures.item
 import dev.inspecto.android.feature.inspections.InspectionFixtures.propertyId
 import dev.inspecto.android.feature.photos.PhotoRepository
-import dev.inspecto.android.feature.photos.PhotoTarget
 import dev.inspecto.android.feature.photos.PreparedPhoto
 import dev.inspecto.android.testing.MainDispatcherExtension
 import dev.inspecto.android.testing.TestDrafts
@@ -28,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
@@ -80,23 +80,33 @@ class DefectPhotoTest {
         }
 
     @Test
-    fun shouldDeleteAReplacedOrCancelledPhoto() =
+    fun shouldRetainFivePhotosAndDeleteRemovedOrCancelledShots() =
         runTest(main.dispatcher) {
-            val first = PreparedPhoto("p-1", File.createTempFile("p-1", ".jpg"))
-            val second = PreparedPhoto("p-2", File.createTempFile("p-2", ".jpg"))
-            coEvery { photos.prepare(shot) } returnsMany listOf(first, second)
+            val samples = List(5) { index -> PreparedPhoto("p-$index", File.createTempFile("shot-$index", ".jpg")) }
+            coEvery { photos.prepare(shot) } returnsMany samples
             coEvery { photos.uploadNow(any(), propertyId) } returns null
             val viewModel = DefectPhotoViewModel(photos, suggestions)
 
-            viewModel.taken(shot, propertyId)
-            advanceUntilIdle()
-            viewModel.taken(shot, propertyId)
-            advanceUntilIdle()
+            repeat(5) {
+                viewModel.taken(shot, propertyId)
+                advanceUntilIdle()
+            }
+            val extra = File.createTempFile("sixth", ".jpg")
+            viewModel.taken(extra, propertyId)
+            assertFalse(extra.exists())
+            assertEquals(
+                samples,
+                viewModel.state.value.photos
+                    .map(DefectPhoto::photo),
+            )
+            assertTrue(samples.all { it.file.exists() })
+            viewModel.remove(samples.first().id)
+            assertFalse(samples.first().file.exists())
+            assertEquals(4, viewModel.state.value.photos.size)
             viewModel.cancel()
             advanceUntilIdle()
 
-            assertFalse(first.file.exists())
-            assertFalse(second.file.exists())
+            assertTrue(samples.none { it.file.exists() })
             assertNull(viewModel.state.value.photo)
         }
 
@@ -122,7 +132,7 @@ class DefectPhotoTest {
         }
 
     @Test
-    fun shouldQueueDefectWithSuggestionAndItsPhotoForTheFirstObservation() =
+    fun shouldQueueDefectAndAllItsPhotosForTheFirstObservation() =
         runTest(main.dispatcher) {
             val walls = item("Стены", result = ChecklistItem.Result.DEFECT)
             val repository = mockk<InspectionRepository>(relaxed = true)
@@ -134,7 +144,6 @@ class DefectPhotoTest {
                     repository,
                     mockk(relaxed = true),
                     drafts.repository,
-                    photos,
                 )
             advanceUntilIdle()
 
@@ -147,7 +156,7 @@ class DefectPhotoTest {
                     CreateDefectRequest.Severity.MAJOR,
                     "Трещина",
                     "",
-                    photo,
+                    listOf(photo, DefectPhoto(PreparedPhoto("p-2", File("p-2.jpg")))),
                 ),
             )
             advanceUntilIdle()
@@ -157,8 +166,10 @@ class DefectPhotoTest {
                     .single()
             val created = NetworkModule.provideJson().decodeFromString<CreateDefect>(queued.payload)
             assertEquals(suggestionId, created.request.suggestionId)
-            val target = PhotoTarget(propertyId, inspectionId, null, DraftApplier.localId(created.key))
-            coVerify { photos.enqueue(prepared, target, photoId) }
+            val observationKey = DraftApplier.localId(created.key).toString()
+            assertEquals(listOf("p-1", "p-2"), drafts.actions.photoRows.map { it.id })
+            assertEquals(listOf(observationKey, observationKey), drafts.actions.photoRows.map { it.observationKey })
+            assertEquals(listOf(photoId.toString(), null), drafts.actions.photoRows.map { it.photoId })
         }
 }
 

@@ -32,7 +32,15 @@ class DefectPhotoStepTest {
         state: DefectPhotoState,
         onChoose: (UUID) -> Unit = {},
     ) = compose.setContent {
-        InspectoTheme { DefectPhotoStep(state, crack.categoryId, onTakePhoto = {}, onChoose = onChoose) }
+        InspectoTheme {
+            DefectPhotoStep(
+                state,
+                crack.categoryId,
+                onTakePhoto = {},
+                onRemovePhoto = {},
+                onChoose = onChoose,
+            )
+        }
     }
 
     @Test
@@ -40,7 +48,7 @@ class DefectPhotoStepTest {
         var chosen: UUID? = null
         show(
             DefectPhotoState(
-                DefectPhoto(photo, UUID.randomUUID(), Suggestions(UUID.randomUUID(), listOf(crack, stain))),
+                listOf(DefectPhoto(photo, UUID.randomUUID(), Suggestions(UUID.randomUUID(), listOf(crack, stain)))),
             ),
         ) {
             chosen = it
@@ -50,12 +58,12 @@ class DefectPhotoStepTest {
         compose.onNodeWithText("Трещина — 81 %").assertIsSelected()
         compose.onNodeWithText("Пятно — 12 %").performClick()
         assertEquals(stain.categoryId, chosen)
-        compose.onNodeWithText("Другое фото").assertIsDisplayed()
+        compose.onNodeWithText("Добавить ещё фото").assertIsDisplayed()
     }
 
     @Test
     fun shouldExplainWhenThereIsNoSuggestion() {
-        show(DefectPhotoState(DefectPhoto(photo, UUID.randomUUID(), Suggestions(null, emptyList()))))
+        show(DefectPhotoState(listOf(DefectPhoto(photo, UUID.randomUUID(), Suggestions(null, emptyList())))))
 
         compose.onNodeWithText("Подсказки нет — выберите категорию сами").assertIsDisplayed()
         compose.onNodeWithText("Фото прикрепится к дефекту").assertIsDisplayed()
@@ -63,7 +71,7 @@ class DefectPhotoStepTest {
 
     @Test
     fun shouldExplainThatWithoutNetworkThePhotoWaits() {
-        show(DefectPhotoState(DefectPhoto(photo, photoId = null)))
+        show(DefectPhotoState(listOf(DefectPhoto(photo, photoId = null))))
 
         compose.onNodeWithText("Нет сети: фото отправится позже, подсказки не будет").assertIsDisplayed()
     }

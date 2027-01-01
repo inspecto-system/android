@@ -19,7 +19,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,29 +49,22 @@ fun DefectDialog(
     saving: Boolean,
     photo: DefectPhotoState,
     onTakePhoto: () -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (DefectForm) -> Unit,
 ) {
     var group by remember { mutableStateOf(draft.elementGroup) }
-    var categoryId by remember { mutableStateOf(categoriesFor(categories, draft.elementGroup).firstOrNull()?.id) }
+    var categoryId by remember { mutableStateOf<UUID?>(null) }
     var severity by remember { mutableStateOf(CreateDefectRequest.Severity.MINOR) }
     var title by remember { mutableStateOf(draft.title) }
     var description by remember { mutableStateOf("") }
-    // The most probable suggested category is preselected; the inspector may choose any other.
-    val suggested =
-        photo.photo
-            ?.suggestions
-            ?.items
-            ?.firstOrNull()
-            ?.categoryId
-    LaunchedEffect(suggested) { suggested?.let { categoryId = it } }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(R.string.defect_new_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormField(title, { title = it }, R.string.defect_title_field)
-                DefectPhotoStep(photo, categoryId, onTakePhoto) { categoryId = it }
+                DefectPhotoStep(photo, categoryId, onTakePhoto, onRemovePhoto) { categoryId = it }
                 CategoryField(categoriesFor(categories, group), categoryId) { categoryId = it }
                 Text(stringResource(R.string.defect_severity), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,11 +92,16 @@ fun DefectDialog(
         confirmButton = {
             val selected = categoryId
             TextButton(
-                enabled = !saving && title.isNotBlank() && selected != null,
+                enabled = !saving && !photo.working && title.isNotBlank() && selected != null,
                 onClick = { selected?.let { onSave(DefectForm(it, group, severity, title, description)) } },
             ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !saving,
+            ) { Text(stringResource(R.string.cancel)) }
+        },
     )
 }
 

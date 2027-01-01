@@ -117,7 +117,10 @@ class InspectionScreensTest {
         compose.onNodeWithText("Дефект").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Новый дефект").assertIsDisplayed()
+        compose.onNodeWithText("Сохранить").assertIsNotEnabled()
+        compose.onNodeWithText("Категория").performClick()
         compose.onNodeWithText("Трещины").assertIsDisplayed()
+        compose.onNodeWithText("Трещины").performClick()
         compose.onNodeWithText("Отмена").performClick()
         compose.onNodeWithText("Описать дефект").assertIsDisplayed()
     }
@@ -212,8 +215,8 @@ class InspectionScreensTest {
         var camera: PhotoRequest? = null
         showInspection { camera = it }
 
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Сделать фото (0 из 10)"))
-        compose.onNodeWithText("Сделать фото (0 из 10)").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Сделать фото (0 из 5)"))
+        compose.onNodeWithText("Сделать фото (0 из 5)").performClick()
         check(camera == PhotoRequest(propertyId, crack.id, attached = 0, local = false))
 
         queue.value =
@@ -245,7 +248,6 @@ class InspectionScreensTest {
                 repository,
                 defects,
                 drafts.repository,
-                photoRepository,
             )
         val photos =
             PhotoQueueViewModel(

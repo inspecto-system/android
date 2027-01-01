@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -12,18 +13,33 @@ plugins {
     alias(libs.plugins.openapi.generator)
 }
 
-/**
- * Base URL of the public API. Debug builds default to core-service on the developer's computer as
- * seen from the Android emulator (10.0.2.2:8081, plain HTTP allowed only there, see
- * src/debug/res/xml/network_security_config.xml); release builds default to nginx over HTTPS.
- */
+/** Base URL of the public API: the local core-service in debug and nginx over HTTPS in release. */
 fun apiBaseUrl(default: String): String = providers.gradleProperty("inspecto.apiBaseUrl").getOrElse(default)
 
-/** Base URL of media-service: its own port in debug (10.0.2.2:8082), the same nginx host in release. */
+/** Base URL of media-service: its own port in debug, the same nginx host in release. */
 fun mediaBaseUrl(default: String): String = providers.gradleProperty("inspecto.mediaBaseUrl").getOrElse(default)
 
-/** Base URL of report-service: its own port in debug (10.0.2.2:8083), the same nginx host in release. */
+/** Base URL of report-service: its own port in debug, the same nginx host in release. */
 fun reportBaseUrl(default: String): String = providers.gradleProperty("inspecto.reportBaseUrl").getOrElse(default)
+
+val usbDebug = providers.gradleProperty("inspecto.usb").map(String::toBooleanStrict).getOrElse(false)
+val debugHost = if (usbDebug) "127.0.0.1" else "10.0.2.2"
+val lanApi = providers.gradleProperty("inspecto.lanApi").orNull
+val lanResources = providers.gradleProperty("inspecto.lanResources").orNull
+require((lanApi == null) == (lanResources == null)) {
+    "Set inspecto.lanApi and inspecto.lanResources together."
+}
+if (lanApi != null) {
+    val url = URI(lanApi)
+    require(
+        url.scheme == "https" &&
+            url.host != null &&
+            url.path == "/api/v1/" &&
+            url.userInfo == null &&
+            url.query == null &&
+            url.fragment == null,
+    ) { "inspecto.lanApi must be an HTTPS URL ending in /api/v1/." }
+}
 
 android {
     namespace = "dev.inspecto.android"
@@ -40,16 +56,29 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("http://10.0.2.2:8081/api/v1/")}\"")
-            buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("http://10.0.2.2:8082/api/v1/")}\"")
-            buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("http://10.0.2.2:8083/api/v1/")}\"")
+            if (usbDebug) applicationIdSuffix = ".usb"
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("http://$debugHost:8081/api/v1/")}\"")
+            buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("http://$debugHost:8082/api/v1/")}\"")
+            buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("http://$debugHost:8083/api/v1/")}\"")
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl("https://10.0.2.2/api/v1/")}\"")
             buildConfigField("String", "MEDIA_BASE_URL", "\"${mediaBaseUrl("https://10.0.2.2/api/v1/")}\"")
             buildConfigField("String", "REPORT_BASE_URL", "\"${reportBaseUrl("https://10.0.2.2/api/v1/")}\"")
         }
+        if (lanApi != null) {
+            create("lan") {
+                initWith(getByName("debug"))
+                applicationIdSuffix = ".lan"
+                matchingFallbacks.add("debug")
+                buildConfigField("String", "API_BASE_URL", "\"$lanApi\"")
+                buildConfigField("String", "MEDIA_BASE_URL", "\"$lanApi\"")
+                buildConfigField("String", "REPORT_BASE_URL", "\"$lanApi\"")
+            }
+        }
     }
+
+    if (lanApi != null) testBuildType = "lan"
 
     buildFeatures {
         compose = true
@@ -62,6 +91,14 @@ android {
     }
 
     sourceSets {
+        if (lanResources != null) {
+            val resources = file(lanResources)
+            require(
+                resources.resolve("xml/network_security_config.xml").isFile &&
+                    resources.resolve("raw/inspecto_lan_certificate.pem").isFile,
+            ) { "Generate the local HTTPS resources before building the LAN APK." }
+            getByName("lan").res.directories.add(resources.path)
+        }
         // Exported Room schemas for migration tests (Robolectric reads the assets of the debug build); they
         // describe tables only, and release builds do not contain them.
         getByName("debug").assets.directories.add(file("schemas").path)
@@ -302,10 +339,14 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.androidx.work.testing)
 
-    // Instrumented tests on a device or emulator: Android Keystore is not available on the JVM.
+    // Instrumented checks exercise Android Keystore and the app against a local compose stack.
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    // Compose still pulls Espresso 3.5, which tries to call InputManager.getInstance on API 37.
+    androidTestImplementation(libs.androidx.test.espresso)
 }
 
 // Room schemas are kept in git: migrations of the local queue are checked against them (T-308).
