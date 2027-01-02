@@ -74,26 +74,32 @@ class LiveInspectionTest {
             )
         }
         instrumentation.addMonitor(mediaActivities)
-        try {
-            ActivityScenario.launch(MainActivity::class.java).use {
-                inspection.register(account)
-                inspection.createProperty()
-                inspection.startInspection("Первичный осмотр T-701")
-                inspection.recordDefect()
-                inspection.completeInspection()
-                inspection.downloadReport(reports, existing)
-                inspection.startInspection("Повторный осмотр T-701")
-                inspection.resolveDefect()
+        val scenario =
+            runCatching {
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    inspection.register(account)
+                    inspection.createProperty()
+                    inspection.startInspection("Первичный осмотр T-701")
+                    inspection.recordDefect()
+                    inspection.completeInspection()
+                    inspection.downloadReport(reports, existing)
+                    inspection.startInspection("Повторный осмотр T-701")
+                    inspection.resolveDefect()
+                }
             }
-        } finally {
-            instrumentation.removeMonitor(mediaActivities)
-            reports
-                .listFiles()
-                .orEmpty()
-                .filter { it !in existing }
-                .forEach { it.delete() }
-            account.delete()
+        instrumentation.removeMonitor(mediaActivities)
+        reports
+            .listFiles()
+            .orEmpty()
+            .filter { it !in existing }
+            .forEach { it.delete() }
+
+        val cleanupFailure = runCatching(account::delete).exceptionOrNull()
+        scenario.exceptionOrNull()?.let { failure ->
+            cleanupFailure?.let(failure::addSuppressed)
+            throw failure
         }
+        cleanupFailure?.let { throw it }
     }
 }
 
